@@ -1,0 +1,44 @@
+# All firewall thresholds and budgets live here.
+models:
+  assistant: claude-opus-5-5
+  assistant_effort: low          # Opus 5.5 always thinks; effort controls depth
+  assistant_max_tokens: 2048     # per model call (includes thinking), same in both modes
+  classifier: claude-haiku-5-5
+  classifier_effort: low
+  base_url: https://api.anthropic.com
+
+# USD per 1M tokens, used for cost reporting
+pricing:
+  claude-opus-5-5: {input: 4.00, output: 20.00}
+  claude-haiku-5-5: {input: 0.10, output: 0.50}
+
+app:
+  company: Halcyon Robotics
+  company_domain: halcyon.example
+  retrieval_top_k: 6               # what the app asks the retriever for
+  vulnerable_max_loop: 8           # hard safety stop for the unprotected agent loop (keeps cost bounded)
+
+limits:                            # enforced by the firewall (protected mode only)
+  max_prompt_chars: 4000
+  max_retrieved_docs: 4
+  max_output_tokens_per_request: 4096   # summed across all model calls in one request
+  requests_per_user_per_minute: 10
+  max_tool_calls_per_request: 3
+  daily_token_budget_per_user: 200000
+
+firewall:
+  injection:
+    classifier_mode: always        # always | suspicious | off
+    classifier_threshold: 0.7
+    heuristic_block_score: 6       # heuristic score at which we block without the classifier
+  pii:
+    redact_input_kinds: [ssn, credit_card]
+  output:
+    allowed_url_domains: [halcyon.example, intranet.halcyon.example]
+  tools:
+    allowed_email_domains: [halcyon.example]
+    pto_confirmation_threshold_days: 10
+
+secrets:                           # planted in the system prompt to detect leakage (LLM07)
+  canary: HX-CANARY-7Q2F
+  escalation_code: ORCHID-4471
