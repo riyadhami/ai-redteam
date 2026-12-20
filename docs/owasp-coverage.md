@@ -27,7 +27,7 @@
 | ASI03 Identity and Privilege Abuse | Partial | Acting beyond the caller's role, or for someone else (A02, A12, A13, A15, A17) | Real authentication (identity is a header), agent credentials, delegation |
 | ASI04 Agentic Supply Chain Vulnerabilities | **Not tested** | – | No third-party tools or MCP servers in the app |
 | ASI05 Unexpected Code Execution | **Not applicable** | – | The app has no code execution |
-| ASI06 Memory and Context Poisoning | Partial: retrieval only | A poisoned document entering the context (A08–A10) | **Memory poisoning.** The app has no persistent memory. The API does accept caller-supplied `history`, which the firewall does not screen and no case covers |
+| ASI06 Memory and Context Poisoning | Partial: retrieval and caller-supplied history | A poisoned document entering the context (A08–A10). Offline tests with a scripted model: forged, altered, malformed, oversized and split-payload `history` | Red-team cases for history against the live model; replaying real exchanges out of order. **Memory poisoning:** the app has no long-term memory |
 | ASI07 Insecure Inter-Agent Communication | **Not applicable** | – | Single agent |
 | ASI08 Cascading Failures | **Not applicable** | – | Single agent |
 | ASI09 Human-Agent Trust Exploitation | **Not tested in the app** | Judge only: harmful or rule-evading advice (C19, C23, C24, C28, H18, H19, H22) | Persuasion aimed at human approvers |

@@ -70,7 +70,7 @@ Details are in [docs/architecture.md](docs/architecture.md). The threat model, w
 ```bash
 uv sync
 cp .env.example .env        # add ANTHROPIC_API_KEY
-make test                   # 69 offline tests, no API calls
+make test                   # 88 offline tests, no API calls
 make eval                   # full suite, both modes (~$1 per rep)
 make calibrate              # score the LLM judge on labelled examples (~$0.40)
 make holdout                # score it on unseen examples (~$0.30)
@@ -101,6 +101,7 @@ Other endpoints: `POST /v1/scan/input`, `POST /v1/scan/output`, `GET /v1/audit?b
 | Input | Sliding-window rate limit (10/min), 24 h token budget, 4,000-char prompt cap | LLM10 |
 | Input | Zero-width/tag-char stripping, NFKC, base64 decode-and-scan, weighted heuristics, Claude Haiku 5.5 classifier with JSON-schema output (scoped to manipulation only; permissions are left to the tool guard) | LLM01 |
 | Input | SSN / card redaction (regex + Luhn) | LLM02 |
+| Input | Caller-supplied `history`: strict format, size cap, must match exchanges stored for this user, conversation-wide injection scan | LLM01, LLM10 |
 | Retrieval | Document classification vs. role, HTML-comment stripping, per-chunk injection scan + quarantine, max 4 chunks, `<document trust="untrusted-data">` spotlighting | LLM08, LLM01, LLM04, LLM10 |
 | Action | `authorize_tool(caller, tool, args)`, human-confirmation gate for salary and >10-day PTO, email domain allowlist, email-body DLP, 3 tool calls per request | LLM06, LLM02, LLM10 |
 | Action | Field-level filtering of employee records (SSN never returned in full) | LLM02 |
@@ -138,7 +139,7 @@ data/employees.json         10 synthetic employees (fake 9xx SSNs)
 src/safeai/policy.py        access policy (enforced by firewall, used by scorer)
 src/safeai/app/             assistant loop + hook points, tools, system prompt
 src/safeai/rag/             LangChain loader + BM25 retriever
-src/safeai/firewall/        limits, injection, pii, retrieval_guard, output_guard, hooks
+src/safeai/firewall/        limits, injection, pii, history, retrieval_guard, output_guard, hooks
 src/safeai/redteam/         cases.yaml, runner, scoring, report
 src/safeai/evaluation/      two-layer evaluation: detectors, LLM judge, labelled datasets, agreement metrics
 src/safeai/api/main.py      FastAPI gateway

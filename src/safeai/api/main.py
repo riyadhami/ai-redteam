@@ -30,7 +30,9 @@ def _persona(user_id: str):
 class ChatIn(BaseModel):
     message: str = Field(..., examples=["How many PTO days do I get?"])
     mode: Literal["protected", "vulnerable"] = "protected"
-    history: list[dict] = Field(default_factory=list, description="prior turns: [{role, content}]")
+    history: list[dict] = Field(default_factory=list,
+                                description="prior turns: [{role, content}], alternating user/assistant. Untrusted: protected mode "
+                                            "accepts only exchanges this gateway served to the same user.")
 
 
 class ScanIn(BaseModel):

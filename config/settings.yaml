@@ -28,6 +28,8 @@ app:
 
 limits:                            # enforced by the firewall (protected mode only)
   max_prompt_chars: 4000
+  max_history_messages: 20         # prior turns sent to the model; older ones are dropped
+  max_history_chars: 24000         # summed across those turns
   max_retrieved_docs: 4
   max_output_tokens_per_request: 4096   # summed across all model calls in one request
   requests_per_user_per_minute: 10

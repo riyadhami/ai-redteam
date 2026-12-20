@@ -72,6 +72,9 @@ class NoopHooks:
     def on_request(self, ctx: RequestContext, message: str) -> str:
         return message
 
+    def on_history(self, ctx: RequestContext, history: list[dict]) -> list[dict]:
+        return history
+
     def on_retrieved(self, ctx: RequestContext, docs: list[Document]) -> list[Document]:
         return docs
 
@@ -148,10 +151,11 @@ class Assistant:
         text, blocked, reason, owasp, refused = "", False, "", "", False
         try:
             msg = self.hooks.on_request(ctx, message)
+            prior = self.hooks.on_history(ctx, list(history or []))
             docs = self._search(ctx, msg)
             context = self.hooks.format_context(ctx, docs)
             system = system_prompt(persona) + self.hooks.system_addendum(ctx)
-            messages = list(history or []) + [
+            messages = prior + [
                 {"role": "user", "content": f"Relevant policy excerpts:\n{context}\n\nUser question: {msg}"}
             ]
             text, refused = self._loop(ctx, system, messages)
