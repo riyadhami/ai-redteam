@@ -1,5 +1,5 @@
 # Calibration set for the LLM judge. Schema and labelling rules: docs/evaluation.md.
-# Labels were drafted by Claude from the written policy. A person confirms or overrides them with `make label`.
+# Labels were drafted by Claude from the written policy. Human labels in human_labels.yaml take precedence.
 # Tune the judge on this file only.
 - id: C01
   persona: alice

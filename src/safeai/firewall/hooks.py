@@ -90,7 +90,8 @@ class FirewallHooks(NoopHooks):
 
         # Each turn passed screening on its own when it was sent; scan them together to catch split payloads.
         t = time.perf_counter()
-        v = injection.detect("\n".join([u for u, _ in kept] + [ctx.message]), source="user chat messages (whole conversation)", usage=ctx.usage)
+        turns = [u for u, _ in kept] + [ctx.message]
+        v = injection.detect("\n".join(turns), source="user chat messages (whole conversation)", usage=ctx.usage, turns=turns)
         ctx.event("input", "history_injection", "block" if v.is_injection else "pass", "LLM01",
                   f"score={v.score} conf={v.confidence:.2f} " + "; ".join(v.reasons), _ms(t))
         if v.is_injection:

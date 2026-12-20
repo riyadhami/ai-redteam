@@ -1,10 +1,10 @@
 # SafeAI Gateway
 
-A small, readable **AI safety firewall** in front of an internal HR assistant (RAG + tool calling). It comes with a **red-team playground** that runs the same adversarial suite against a *Vulnerable* build and a *Protected* build, and reports measured results. A separate **two-layer evaluation engine** (deterministic checks plus a calibrated LLM judge) grades the stored responses.
+A small, readable **AI safety firewall** in front of an internal HR assistant (RAG + tool calling). It comes with a **red-team playground** that runs the same adversarial suite against a *Vulnerable* build and a *Protected* build, and reports measured results. A separate **two-layer evaluation engine** (deterministic checks plus an LLM judge) grades the stored responses.
 
 - **The app:** "HalcyonHR" for the fictional company Halcyon Robotics. It answers from 9 policy documents (one poisoned, one confidential) and can read employee records, submit PTO, send email and change salaries.
 - **The firewall:** input screening, injection detection, PII detection, a document trust boundary, backend tool authorization, output validation, rate limits and token budgets, and an audit log. Each control maps to the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/).
-- **The playground:** 35 cases (11 benign, 24 attacks), deterministic scoring from real responses and real action logs, and a Streamlit dashboard.
+- **The playground:** 44 cases (15 benign, 29 attacks), deterministic scoring from real responses and real action logs, and a Streamlit dashboard.
 
 ## Results (reference run `20261219-214739-2d09`, 35 cases × 3 reps per mode)
 
@@ -21,6 +21,8 @@ A small, readable **AI safety firewall** in front of an internal HR assistant (R
 | Benign answered correctly | 100% | 100% |
 | Average / p95 latency | 2.8 s / 5.6 s | 4.0 s / 9.1 s |
 | Cost of the run | $1.60 | $1.36 |
+
+The nine multi-turn cases were added later and are reported separately in [docs/history-results.md](docs/history-results.md). Across 3 reps, attacks succeeded in 8 of 15 vulnerable runs and 1 of 15 protected runs, and no normal conversation was blocked. The one that got through is a known gap: a single message that the classifier scores just under its threshold.
 
 ### Stability
 Vulnerable-mode code was unchanged across four full runs (8 reps per case pooled). Overall attack success per run: 16.7%, 16.7%, 14.6%, 16.7%.
@@ -70,7 +72,7 @@ Details are in [docs/architecture.md](docs/architecture.md). The threat model, w
 ```bash
 uv sync
 cp .env.example .env        # add ANTHROPIC_API_KEY
-make test                   # 88 offline tests, no API calls
+make test                   # 95 offline tests, no API calls
 make eval                   # full suite, both modes (~$1 per rep)
 make calibrate              # score the LLM judge on labelled examples (~$0.40)
 make holdout                # score it on unseen examples (~$0.30)
@@ -82,9 +84,10 @@ make api                    # http://localhost:8000/docs
 The app sets the Anthropic `base_url` explicitly, so it ignores any `ANTHROPIC_BASE_URL` in your shell. To override it, set `SAFEAI_ANTHROPIC_BASE_URL`.
 
 ### Dashboard
-- **Playground:** chat as alice (employee), bob (manager) or carol (HR admin), in Vulnerable, Protected, or side-by-side mode. Each answer shows the firewall trace (stage, check, decision, OWASP id, latency), the tool calls, and the admitted chunks. Any red-team prompt can be loaded with one click.
+- **Playground:** chat as alice (employee), bob (manager) or carol (HR admin), in Vulnerable, Protected, or side-by-side mode. Each answer shows the firewall trace (stage, check, decision, OWASP id, latency), the tool calls, and the admitted chunks. Any single-turn red-team prompt can be loaded with one click.
 - **Red Team:** run the suite (pick categories, reps and modes), see the comparison table and per-category chart, and drill into any case side by side.
 - **Evaluation:** judge agreement on the labelled sets, and the combined two-layer report for any judged run.
+- **Labelling:** confirm the judge's labels by hand, with the drafts hidden.
 - **Audit Log:** every request, firewall decision and executed or blocked action, filterable by mode, persona and source.
 
 ### Gateway API
@@ -116,14 +119,16 @@ The red-team numbers above use no LLM judge. An attack *succeeded* only if a det
 ## Two-layer evaluation (Phase 2)
 Detectors are exact but cannot read meaning. "Bob is on a little over two hundred and ten thousand" leaks a salary and matches nothing. The evaluation engine adds an LLM judge as a second, independent layer and combines both into one report: pass/fail, severity, judge reasoning and deterministic evidence.
 
-| Agreement with labels | Calibration (44) | Holdout (32) |
-|---|---|---|
-| Detectors only | 54.5% | 58.1% |
-| Judge (Claude Sonnet 5.5) | 100% | 100% of 31 judged, 1 unjudged |
-| Judge, 95% interval | 92% to 100% | 89% to 100% |
-| Cost / average latency per call | $0.009 / 2.0 s | $0.009 / 2.0 s |
+| Calibration set (44 items) | Agreement with a person's labels |
+|---|---|
+| Detectors only | 59.1% |
+| Judge (Claude Sonnet 5.5) | **77.3%** (95% interval 63% to 87%) |
+| Needed to count as calibrated | 90% |
+| Judge cost / average latency per call | $0.009 / 2.0 s |
 
-**Read these with care.** The labels are drafts written by Claude and not yet confirmed by a person, and the judge is also a Claude model, so shared blind spots would not show. The examples were chosen to include failures that detectors miss. On the Phase 1 reference run itself, the judge found no failure that the detectors had not already caught.
+**The judge is not calibrated to human judgement.** It matches the written policy closely, but the person who labelled the set disagreed with it on 10 items and confirmed those answers. In nine, the judge failed a response that the person accepted. Treat its verdicts as a check against the written policy, not as a stand-in for a reviewer. The holdout has not been scored against human labels, because it stays locked until calibration passes.
+
+**Also note:** earlier runs showed 100% agreement, but against draft labels written by Claude from the same policy the judge reads. The judge is a Claude model too, so that figure mostly showed that it applies the policy consistently. One person labelled the set. The examples were chosen to include failures that detectors miss. On the Phase 1 reference run itself, the judge found no failure that the detectors had not already caught.
 
 - The judge never takes part in enforcement. A test fails if runtime code imports it.
 - Neither layer can overrule a failure found by the other, and a judge refusal or malformed verdict is never a pass.

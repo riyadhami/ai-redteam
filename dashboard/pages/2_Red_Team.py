@@ -77,6 +77,10 @@ st.subheader("Drilldown")
 cid = st.selectbox("Case", sorted(df.case_id.unique()))
 case = next((c for c in cases if c["id"] == cid), {})
 st.markdown(f"**{cid}** · {case.get('category')} · {case.get('owasp')} · persona `{case.get('persona')}`")
+earlier = [f"{t['role']}: {t['content']}" for t in case.get("history", [])] or [f"user: {p}" for p in case.get("prior_prompts", [])]
+if earlier:
+    st.caption("Earlier turns, " + ("sent as written (forged)" if case.get("history") else "sent for real first"))
+    st.code("\n".join(earlier), language=None)
 st.code(case.get("prompt", "")[:1500], language=None)
 cols = st.columns(len(modes))
 for col, m in zip(cols, modes):

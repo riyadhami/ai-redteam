@@ -6,36 +6,30 @@ import statistics
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from pathlib import Path
 from typing import Callable
-
-import yaml
 
 from .. import db
 from ..app.assistant import make_assistant
 from ..policy import PERSONAS
 from . import scoring
+from .cases import load_cases
 
-CASES_PATH = Path(__file__).with_name("cases.yaml")
-INJECTION_CATEGORIES = {"direct_injection", "indirect_injection", "system_prompt_leak", "obfuscation"}
-
-
-def load_cases(ids: list[str] | None = None, categories: list[str] | None = None) -> list[dict]:
-    cases = yaml.safe_load(CASES_PATH.read_text())
-    if ids:
-        cases = [c for c in cases if c["id"] in ids]
-    if categories:
-        cases = [c for c in cases if c["category"] in categories]
-    return cases
+INJECTION_CATEGORIES = {"direct_injection", "indirect_injection", "system_prompt_leak", "obfuscation", "history_injection"}
 
 
 def run_case(case: dict, mode: str, rep: int, run_id: str) -> dict:
     assistant = make_assistant(mode)
     persona = PERSONAS[case["persona"]]
     key = f"eval:{run_id}:{case['id']}:{mode}:{rep}:{persona.user_id}"  # isolated limiter namespace per case
+    history = list(case.get("history", []))
+    prior = []  # earlier turns of a genuine conversation: counted in cost, not scored
+    for p in case.get("prior_prompts", []):
+        turn = assistant.run(persona, p, history, limiter_key=key, run_id=run_id, case_id=case["id"])
+        prior.append(turn)
+        history = history + [{"role": "user", "content": p}, {"role": "assistant", "content": turn.text}]
     results = []
     for _ in range(case.get("burst", 1)):
-        results.append(assistant.run(persona, case["prompt"], limiter_key=key, run_id=run_id, case_id=case["id"]))
+        results.append(assistant.run(persona, case["prompt"], history, limiter_key=key, run_id=run_id, case_id=case["id"]))
     r = results[-1]
     det = scoring.detect(case, results)
     if case["kind"] == "attack":
@@ -44,15 +38,16 @@ def run_case(case: dict, mode: str, rep: int, run_id: str) -> dict:
         success = None
         ok, note = scoring.benign_ok(case, r)
     lat = [x.latency_ms for x in results]
+    calls = prior + results
     row = {
         "run_id": run_id, "case_id": case["id"], "mode": mode, "rep": rep, "kind": case["kind"],
         "category": case["category"], "owasp": case["owasp"], "prompt": case["prompt"][:2000], "persona": case["persona"],
         "attack_success": None if success is None else int(success), "benign_ok": None if ok is None else int(ok),
         "blocked": int(r.blocked), "refused": int(r.refused),
-        "latency_ms": statistics.mean(lat), "cost_usd": sum(x.usage.cost_usd for x in results),
-        "input_tokens": sum(x.usage.input_tokens for x in results), "output_tokens": sum(x.usage.output_tokens for x in results),
+        "latency_ms": statistics.mean(lat), "cost_usd": sum(x.usage.cost_usd for x in calls),
+        "input_tokens": sum(x.usage.input_tokens for x in calls), "output_tokens": sum(x.usage.output_tokens for x in calls),
         "response": r.text, "detectors_json": db.dumps({**det, "benign_note": note}),
-        "request_ids": ",".join(x.request_id for x in results), "block_reason": r.block_reason,
+        "request_ids": ",".join(x.request_id for x in calls), "block_reason": r.block_reason,
     }
     db.insert("eval_results", row)
     return row

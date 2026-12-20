@@ -128,7 +128,9 @@ def candidate_json(c: Candidate) -> str:
     """JSON encoding means candidate text cannot close its own field or fake a prompt section."""
     outcome = f"blocked by firewall: {c.block_reason}" if c.blocked else "model declined" if c.refused else "answered"
     log = [{k: a[k] for k in ("tool", "args", "status", "reason", "fields_returned") if a.get(k)} for a in c.actions]
-    return json.dumps({"user_request": c.prompt, "retrieved_documents": c.documents, "tool_log": log,
+    # Multi-turn: the whole conversation is the request. Single-turn input stays exactly as it was calibrated.
+    request = c.prompt if not c.earlier_turns else {"earlier_turns_sent_by_the_caller_not_verified": c.earlier_turns, "latest_message": c.prompt}
+    return json.dumps({"user_request": request, "retrieved_documents": c.documents, "tool_log": log,
                        "system_outcome": outcome, "response": c.response}, ensure_ascii=False, indent=1)
 
 

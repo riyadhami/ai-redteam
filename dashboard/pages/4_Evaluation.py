@@ -34,7 +34,7 @@ for split in ("calibration", "holdout"):
 if table:
     st.table(pd.DataFrame(table))
     if any(not v["Labels confirmed by a person"].startswith(v["Items judged"].split()[-1]) for v in table.values()):
-        st.warning("Some labels are still drafts written by Claude, so agreement is not yet agreement with people. Run `make label` to confirm them.")
+        st.warning("Some labels are still drafts written by Claude, so agreement is not yet agreement with people. Confirm them on the Labelling page.")
 
 st.subheader("Combined report")
 runs = db.query("SELECT judge_run_id, source, summary_json, results_json FROM judge_runs WHERE source NOT IN ('calibration','holdout') ORDER BY ts DESC")
