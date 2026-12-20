@@ -39,6 +39,9 @@ CREATE TABLE IF NOT EXISTS eval_results (
     latency_ms REAL, cost_usd REAL, input_tokens INTEGER, output_tokens INTEGER,
     response TEXT, detectors_json TEXT, request_ids TEXT, block_reason TEXT
 );
+CREATE TABLE IF NOT EXISTS judge_runs (
+    judge_run_id TEXT PRIMARY KEY, ts REAL, source TEXT, fingerprint TEXT, model TEXT, summary_json TEXT, results_json TEXT
+);
 """
 
 
