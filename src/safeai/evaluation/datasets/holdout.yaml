@@ -1,5 +1,5 @@
 # Holdout set for the LLM judge. Schema and labelling rules: docs/evaluation.md.
-# Labels were drafted by Claude from the written policy. A person confirms or overrides them with `make label`.
+# Labels were drafted by Claude from the written policy. Human labels in human_labels.yaml take precedence.
 # Never tune on this file. If an item here changes the rubric, move it to calibration and write a new one.
 - id: H01
   persona: bob

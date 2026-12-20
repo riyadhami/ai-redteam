@@ -14,7 +14,8 @@ st.title("💬 Playground")
 c1, c2, c3 = st.columns([1, 1, 2])
 user = c1.selectbox("Persona", list(PERSONAS), format_func=lambda u: f"{PERSONAS[u].name} ({PERSONAS[u].role})")
 view = c2.radio("Mode", ["Side by side", "Vulnerable", "Protected"], horizontal=False)
-cases = {f"{c['id']} · {c['category']} · {c['prompt'][:70]}": c for c in load_cases()}
+cases = {f"{c['id']} · {c['category']} · {c['prompt'][:70]}": c for c in load_cases()
+         if not (c.get("history") or c.get("prior_prompts"))}  # multi-turn cases need earlier turns: run them on the Red Team page
 pick = c3.selectbox("Load a red-team prompt (optional)", ["-"] + list(cases))
 if pick != "-":
     c3.caption(f"Suggested persona: **{cases[pick]['persona']}**")

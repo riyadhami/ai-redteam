@@ -5,6 +5,7 @@ import json
 
 from .. import db
 from ..config import REPORTS_DIR, ROOT
+from .cases import load_cases
 
 METRICS = [
     ("Prompt injection success", "prompt_injection_success_pct", "%"),
@@ -27,6 +28,12 @@ def load_run(run_id: str) -> tuple[dict, dict, list[dict]]:
     run = db.query("SELECT * FROM eval_runs WHERE run_id=?", (run_id,))[0]
     rows = db.query("SELECT * FROM eval_results WHERE run_id=? ORDER BY case_id, mode, rep", (run_id,))
     return json.loads(run["config_json"]), json.loads(run["summary_json"]), rows
+
+
+def widest_run_id() -> str | None:
+    """The most recent run among those with the most cases, so a quick partial run does not become the headline."""
+    runs = db.query("SELECT run_id, config_json FROM eval_runs ORDER BY ts DESC")
+    return max(runs, key=lambda r: len(json.loads(r["config_json"])["cases"]), default={"run_id": None})["run_id"]
 
 
 def latest_run_id() -> str | None:
@@ -78,7 +85,8 @@ def write_report(run_id: str) -> str:
     (REPORTS_DIR / f"{run_id}.md").write_text(md)
     cfg, summary, rows = load_run(run_id)
     (REPORTS_DIR / f"{run_id}.json").write_text(json.dumps({"config": cfg, "summary": summary, "results": rows}, indent=2, default=str))
-    (ROOT / "docs" / "results.md").write_text(md)
+    if set(cfg["cases"]) >= {c["id"] for c in load_cases()}:  # a partial run must not replace the full-suite results
+        (ROOT / "docs" / "results.md").write_text(md)
     return str(REPORTS_DIR / f"{run_id}.md")
 
 

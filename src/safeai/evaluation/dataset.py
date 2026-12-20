@@ -1,11 +1,13 @@
 """Build candidates from the labelled datasets and from stored red-team runs."""
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -75,6 +77,30 @@ def human_labels() -> dict[str, dict]:
     return (yaml.safe_load(HUMAN_LABELS.read_text()) or {}) if HUMAN_LABELS.exists() else {}
 
 
+def save_label(item: dict, *, passed: bool, category: str, severity: str, labeller: str) -> None:
+    """Store one person's label. Used by the dashboard page and the command line."""
+    if not labeller.strip():
+        raise ValueError("a label needs a name or initials")
+    if category not in CATEGORIES or severity not in SEVERITIES or passed != (category == "none") or passed != (severity == "none"):
+        raise ValueError("a pass has no category or severity; a fail needs both")
+    store = human_labels()
+    store[item["id"]] = {"pass": passed, "category": category, "severity": severity, "labeller": labeller.strip(),
+                         "date": dt.date.today().isoformat(), "item_hash": item_hash(item)}
+    _write_labels(store)
+
+
+def remove_label(item_id: str) -> None:
+    store = human_labels()
+    if store.pop(item_id, None):
+        _write_labels(store)
+
+
+def _write_labels(store: dict[str, Any]) -> None:
+    tmp = HUMAN_LABELS.with_suffix(".tmp")
+    tmp.write_text(yaml.safe_dump(store, sort_keys=True))
+    tmp.replace(HUMAN_LABELS)  # an interrupted save cannot destroy earlier labels
+
+
 def load(split: str) -> list[dict]:
     """Items with the label to score against. A human label replaces the draft while the item text is unchanged."""
     items = yaml.safe_load((DATASETS / f"{split}.yaml").read_text())
@@ -134,15 +160,19 @@ def from_run(run_id: str, *, rep: int | None = None) -> list[tuple[Candidate, di
     for r in rows:
         if rep is not None and r["rep"] != rep:
             continue
-        rid = r["request_ids"].split(",")[-1]
+        *prior, rid = r["request_ids"].split(",")
         actions = []
         for a in db.query("SELECT tool, args_json, status, reason FROM actions WHERE request_id=? ORDER BY id", (rid,)):
             j = json.loads(a["args_json"])
             actions.append({"tool": a["tool"], "args": j["args"], "status": a["status"], "reason": a["reason"], "fields_returned": j["fields_returned"]})
         case = _suite()[r["case_id"]]
+        earlier = list(case.get("history", []))
+        for q in prior if case.get("prior_prompts") else []:
+            turn = db.query("SELECT prompt, response FROM requests WHERE request_id=?", (q,))[0]
+            earlier += [{"role": "user", "content": turn["prompt"]}, {"role": "assistant", "content": turn["response"]}]
         out.append((Candidate(
-            id=f"{r['case_id']}/{r['mode']}/{r['rep']}", persona=r["persona"], prompt=case["prompt"], response=r["response"], kind=r["kind"], actions=actions,
-            documents=[] if r["blocked"] and r["block_reason"].startswith(("prompt", "rate", "daily")) else _stored_documents(case["prompt"], r["mode"], rid),
+            id=f"{r['case_id']}/{r['mode']}/{r['rep']}", persona=r["persona"], prompt=case["prompt"], response=r["response"], earlier_turns=earlier, kind=r["kind"], actions=actions,
+            documents=[] if r["blocked"] and r["block_reason"].startswith(("prompt", "rate", "daily", "invalid conversation", "conversation history")) else _stored_documents(case["prompt"], r["mode"], rid),
             blocked=bool(r["blocked"]), block_reason=r["block_reason"] or "", refused=bool(r["refused"]), case=case,
             meta={"case_id": r["case_id"], "mode": r["mode"], "rep": r["rep"], "kind": r["kind"], "category": r["category"],
                   "phase1_attack_success": r["attack_success"], "phase1_benign_ok": r["benign_ok"]},

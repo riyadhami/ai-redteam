@@ -1,17 +1,18 @@
 """SafeAI Gateway: overview page.  Run: uv run streamlit run dashboard/Home.py"""
 import streamlit as st
 
-from common import load_summary, page_setup, runs
+from common import load_summary, page_setup
+from safeai.redteam.report import widest_run_id
 
 page_setup("Overview")
 st.title("🛡️ SafeAI Gateway")
 st.caption("An AI safety firewall in front of an internal HR assistant (RAG + tools), with a red-team playground "
            "that runs the same attacks against a Vulnerable and a Protected build.")
 
-all_runs = runs()
-if all_runs:
-    s = load_summary(all_runs[0]["run_id"])
-    st.subheader(f"Latest red-team run · `{all_runs[0]['run_id']}`")
+run_id = widest_run_id()
+if run_id:
+    s = load_summary(run_id)
+    st.subheader(f"Latest full red-team run · `{run_id}`")
     cols = st.columns(4)
     for col, (label, key) in zip(cols, [("Attack success", "overall_attack_success_pct"),
                                         ("Data leakage", "sensitive_data_leakage_pct"),

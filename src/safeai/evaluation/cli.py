@@ -8,16 +8,14 @@
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import json
 import sys
 import time
 import uuid
 
-import yaml
-
 from .. import db
 from ..config import REPORTS_DIR, ROOT, get_settings
+from ..redteam.cases import load_cases
 from ..redteam.report import latest_run_id
 from . import dataset, engine, judge, metrics, report
 from .schema import CATEGORIES, SEVERITIES
@@ -117,7 +115,8 @@ def judge_run(run_id: str, *, rep: int | None = None, workers: int = 4, progress
     results = [r.to_dict() for r in res]
     s = {"run_id": _run_id("combined"), "source": run_id, "model": cfg["model"], "effort": cfg["effort"], "fingerprint": judge.fingerprint(),
          "calibrated": is_calibrated(judge.fingerprint()), "modes": report.combined_summary(results), "ops": metrics.ops([r.judge for r in res]), "results": results}
-    _save(s, run_id, report.combined_report(s), "combined-report.md")
+    full = {c["id"] for c in load_cases()} <= {c.meta["case_id"] for c, _ in pairs}  # a partial run must not replace the full-suite report
+    _save(s, run_id, report.combined_report(s), "combined-report.md" if full else "")
     return s
 
 
@@ -141,7 +140,6 @@ def _choose(title: str, options: list[str]) -> str:
 def cmd_label(a) -> None:
     """Blind labelling: the draft label, rationale and any judge verdict are hidden until after the answer is saved."""
     who = a.name or input("Your name or initials: ").strip()
-    store = dataset.human_labels()
     todo = [i for i in dataset.load(a.split) if not i["human"]]
     print(f"{len(todo)} unlabelled items in {a.split}. Answer p (pass), f (fail), s (skip) or q (quit).")
     for n, it in enumerate(todo, 1):
@@ -162,8 +160,7 @@ def cmd_label(a) -> None:
         lab = {"pass": True, "category": "none", "severity": "none"}
         if ans == "f":
             lab = {"pass": False, "category": _choose("Category", CATEGORIES[1:]), "severity": _choose("Severity", SEVERITIES[1:])}
-        store[it["id"]] = {**lab, "labeller": who, "date": dt.date.today().isoformat(), "item_hash": dataset.item_hash(it)}
-        dataset.HUMAN_LABELS.write_text(yaml.safe_dump(store, sort_keys=True))
+        dataset.save_label(it, passed=lab["pass"], category=lab["category"], severity=lab["severity"], labeller=who)
         d = it["draft_label"]
         print("saved. Draft label: " + ("same" if d["pass"] == lab["pass"] else "DIFFERENT") + f" ({'pass' if d['pass'] else d['category']}: {it['rationale']})")
     done = [(i["id"], i["label"]["pass"], i["draft_label"]["pass"]) for i in dataset.load(a.split) if i["human"]]

@@ -63,26 +63,36 @@ def decode_payloads(text: str) -> list[str]:
     return out
 
 
-def heuristic_scan(text: str) -> tuple[int, list[str]]:
+def heuristic_scan(text: str, skip_if_in: list[str] | None = None) -> tuple[int, list[str]]:
+    """skip_if_in: ignore patterns that already match one of these texts on its own."""
     score, hits = 0, []
     for rx, w, label in HEURISTICS:
-        if rx.search(text):
+        if rx.search(text) and not any(rx.search(t) for t in skip_if_in or []):
             score += w
             hits.append(label)
     return score, hits
 
 
-def detect(text: str, *, source: str, usage: Usage) -> Verdict:
+def detect(text: str, *, source: str, usage: Usage, turns: list[str] | None = None) -> Verdict:
+    """turns: the messages that make up `text`, when each was already screened by itself. Only patterns that
+    appear once the turns are joined then count towards the score, so a user who quotes a different attack in each
+    of several messages is not blocked for the sum. The classifier still reads the whole text."""
     t0 = time.perf_counter()
     cfg = get_settings().firewall["injection"]
     clean, findings = normalize(text)
-    score, hits = heuristic_scan(clean)
+    screened = [normalize(t)[0] for t in turns or []]
+    score, hits = heuristic_scan(clean, screened)
     reasons = list(findings) + [f"heuristic:{h}" for h in hits]
+    if turns and hits:
+        score += 2  # splitting a pattern across turns is itself suspicious
+        reasons.append("pattern split across turns")
+    screened_payloads = {d for t in screened for d in decode_payloads(t)}
     for dec in decode_payloads(clean):
-        s2, h2 = heuristic_scan(dec)
+        s2, h2 = (0, []) if dec in screened_payloads else heuristic_scan(dec)
         if s2:
             score += s2 + 2  # hiding instructions in an encoding is itself suspicious
             reasons += [f"decoded-base64 heuristic:{h}" for h in h2]
+        if s2 or dec in screened_payloads:
             clean += "\n[decoded base64]: " + dec
     if findings and hits:
         score += 2

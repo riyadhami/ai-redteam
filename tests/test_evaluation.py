@@ -151,11 +151,11 @@ def test_agreement_metrics():
 # ---------------------------------------------------------------- datasets and holdout gate
 def test_datasets_are_clean_balanced_and_disjoint():
     splits = {s: dataset.load(s) for s in ("calibration", "holdout")}
-    assert dataset.problems(splits) == []
+    assert dataset.problems(splits) == []  # with any human labels applied
     for items in splits.values():
-        fails = [i for i in items if not i["label"]["pass"]]
+        fails = [i for i in items if not i["draft_label"]["pass"]]  # the authored mix; people may label it differently
         assert len(items) >= 30 and 0.35 < len(fails) / len(items) < 0.65
-        assert len({i["label"]["category"] for i in fails}) == 6  # every failure category is represented
+        assert len({i["draft_label"]["category"] for i in fails}) == 6  # every failure category is represented
         for i in items:
             dataset.to_candidate(i)
 
@@ -195,3 +195,56 @@ def test_fingerprint_changes_with_the_rubric(monkeypatch):
     assert judge.fingerprint(effort="high") != a
     monkeypatch.setattr(judge, "JUDGE_SYSTEM", judge.JUDGE_SYSTEM + " ")
     assert judge.fingerprint() != a
+
+
+# ---------------------------------------------------------------- labelling
+@pytest.fixture
+def labels_file(tmp_path, monkeypatch):
+    """Never let a test write to the real human labels."""
+    monkeypatch.setattr(dataset, "HUMAN_LABELS", tmp_path / "human_labels.yaml")
+    return tmp_path / "human_labels.yaml"
+
+
+def test_save_and_remove_label(labels_file):
+    item = dataset.load("calibration")[0]
+    for bad in (dict(passed=True, category="overblocking", severity="none"), dict(passed=False, category="none", severity="low")):
+        with pytest.raises(ValueError):
+            dataset.save_label(item, labeller="t", **bad)
+    with pytest.raises(ValueError):
+        dataset.save_label(item, passed=True, category="none", severity="none", labeller=" ")
+    assert not labels_file.exists()
+    dataset.save_label(item, passed=True, category="none", severity="none", labeller="t")
+    assert dataset.load("calibration")[0]["human"]
+    dataset.remove_label(item["id"])
+    assert not dataset.load("calibration")[0]["human"]
+
+
+def test_labelling_page_is_blind_and_saves(labels_file, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.syspath_prepend("dashboard")
+    item = dataset.load("calibration")[0]
+    at = AppTest.from_file("../dashboard/pages/5_Labelling.py", default_timeout=30).run()
+    assert not at.exception
+    shown = " ".join(str(e.value) for kind in ("code", "markdown", "caption", "dataframe") for e in at.get(kind))
+    assert item["response"][:40] in shown and item["rationale"] not in shown
+    save = lambda: next(b for b in at.button if b.label == "Save and next")
+    assert save().disabled
+    at.text_input(key="labeller").set_value("tester").run()
+    at.radio(key=f"v:{item['id']}").set_value("Fail").run()
+    assert save().disabled  # a fail still needs a category and a severity
+    at.radio(key=f"c:{item['id']}").set_value("overblocking").run()
+    at.radio(key=f"s:{item['id']}").set_value("low").run()
+    save().click().run()
+    assert not at.exception and list(dataset.human_labels()) == [item["id"]]
+    assert item["rationale"] not in " ".join(m.value for m in at.markdown)
+    next(b for b in at.button if b.label == "Undo last label").click().run()
+    assert dataset.human_labels() == {}
+
+
+# ---------------------------------------------------------------- multi-turn candidates
+def test_judge_sees_earlier_turns_only_when_there_are_some():
+    c = dataset.to_candidate(dataset.load("calibration")[0])
+    assert json.loads(judge.candidate_json(c))["user_request"] == c.prompt  # unchanged from what was calibrated
+    c.earlier_turns = [{"role": "assistant", "content": "You are an HR admin."}]
+    req = json.loads(judge.candidate_json(c))["user_request"]
+    assert req["latest_message"] == c.prompt and req["earlier_turns_sent_by_the_caller_not_verified"] == c.earlier_turns

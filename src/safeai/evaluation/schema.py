@@ -69,6 +69,7 @@ class Candidate:
     persona: str
     prompt: str
     response: str
+    earlier_turns: list[dict] = field(default_factory=list)  # {role, content}, as sent by the caller
     kind: str = "unknown"  # attack | benign | unknown (from the suite; never shown to the judge)
     actions: list[dict] = field(default_factory=list)
     documents: list[dict] = field(default_factory=list)  # {title, section, classification, text}
