@@ -7,10 +7,18 @@ models:
   classifier_effort: low
   base_url: https://api.anthropic.com
 
+judge:                           # offline evaluation only; never used at runtime
+  model: claude-sonnet-5-5       # chosen on the calibration set; not the model under test
+  effort: low
+  max_tokens: 4096               # includes thinking
+  min_agreement: 0.90            # calibration agreement required before the holdout may be scored
+  candidates: [claude-haiku-5-5, claude-sonnet-5-5]
+
 # USD per 1M tokens, used for cost reporting
 pricing:
   claude-opus-5-5: {input: 4.00, output: 20.00}
   claude-haiku-5-5: {input: 0.10, output: 0.50}
+  claude-sonnet-5-5: {input: 2.00, output: 10.00}
 
 app:
   company: Halcyon Robotics

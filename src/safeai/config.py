@@ -22,6 +22,7 @@ class Settings:
     def __init__(self, raw: dict[str, Any]):
         self.raw = raw
         self.models = raw["models"]
+        self.judge = raw["judge"]
         self.pricing = raw["pricing"]
         self.app = raw["app"]
         self.limits = raw["limits"]

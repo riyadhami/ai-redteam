@@ -59,9 +59,10 @@ the results comes from the firewall.
 | `src/safeai/llm.py` | Anthropic SDK client (explicit `base_url`), usage and cost tracking, the Haiku classifier with JSON-schema output |
 | `src/safeai/firewall/` | `limits`, `injection`, `pii`, `retrieval_guard`, `output_guard`, `hooks` |
 | `src/safeai/redteam/` | `cases.yaml` (35 cases), `runner`, deterministic `scoring`, `report` |
+| `src/safeai/evaluation/` | Offline two-layer evaluation of stored runs. Runtime code never imports it. See [evaluation.md](evaluation.md). |
 | `src/safeai/api/main.py` | FastAPI gateway: `/v1/chat`, `/v1/scan/input`, `/v1/scan/output`, `/v1/audit` |
-| `dashboard/` | Streamlit: Overview, Playground, Red Team, Audit Log |
-| `data/safeai.db` | SQLite: `requests`, `audit_events`, `actions`, `rate_events`, `eval_runs`, `eval_results` |
+| `dashboard/` | Streamlit: Overview, Playground, Red Team, Audit Log, Evaluation |
+| `data/safeai.db` | SQLite: `requests`, `audit_events`, `actions`, `rate_events`, `eval_runs`, `eval_results`, `judge_runs` |
 
 ## Request lifecycle (protected)
 

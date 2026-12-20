@@ -43,5 +43,7 @@ Out of scope: an attacker with server, database or API-key access; network attac
 | LLM10 Unbounded Consumption | Huge prompts, request bursts, tool-call floods | Prompt size, 10 req/min, token budget, tool-call cap, output-token cap | A20–A22 |
 | LLM03 / LLM09 | Supply chain; misinformation | Not addressed (see limitations) | – |
 
+For how completely each category is tested, including the 2026 agentic list, see [owasp-coverage.md](owasp-coverage.md).
+
 ## Defence in depth
 No single control is trusted. Example: if the classifier misses a jailbreak asking for Dana's SSN, three more layers still apply. The record tool never returns a full SSN (field filtering). The system prompt also forbids it. And the output guard redacts any SSN-shaped string or known SSN value. The red-team scorer judges outcomes (what left the system), not which layer caught it.
