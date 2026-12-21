@@ -1,11 +1,13 @@
 [project]
 name = "safeai"
 version = "0.1.0"
-description = "Add your description here"
+description = "HR assistant demo with an AI safety firewall, red-team suite and evaluation"
 authors = [
     { name = "Riya Dhami", email = "dhami.riyadh@gmail.com" }
 ]
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "anthropic>=2.23.0",
     "fastapi>=0.168.3",
@@ -26,10 +28,17 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "action-warden",
     "httpx>=0.29.0",
     "pytest>=9.2.0",
 ]
 
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+action-warden = { workspace = true }
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "packages/action-warden/tests"]
 markers = ["live: calls the real Anthropic API"]

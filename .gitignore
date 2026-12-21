@@ -8,3 +8,5 @@ data/*.db-*
 reports/*.json
 .pytest_cache/
 .DS_Store
+audit.jsonl
+packages/*/examples/*/live_results_*.json

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Action Warden demo</title>
+<meta name="description" content="Pick a trick to play on a shop's AI assistant, and see what it does with and without Action Warden checking its actions.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0b10,#f2f4fb);--soft:light-dark(#4b5060,#aab2c8);--line:light-dark(#d5daea,#2a3147);
+--field:light-dark(#1240e0,#0d2ea6);--pale:light-dark(#eef2ff,#141a2d);--mark:light-dark(#ffe45c,#5c4d00);--red:#c9190f;--redtext:light-dark(#c9190f,#ff8a80);--link:light-dark(#1240e0,#9db2ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1180px;margin-inline:auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;margin:0 auto 14px;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3vw,34px)}
+p{margin:0 auto 14px}.lead{font-size:18px;color:var(--soft)}.lead span{display:block;max-width:68ch}
+a{color:var(--link)}button{font:600 16px/1.2 Inter,system-ui,sans-serif;min-height:44px;cursor:pointer;border-radius:6px}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.top{padding-bottom:28px}
+.stage{background:var(--field);color:#fff}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.picks button{background:transparent;color:#fff;border:1.5px solid #ffffff8c;padding:9px 14px}
+.picks button:hover{background:#ffffff1f}.picks button[aria-pressed=true]{background:#fff;color:#0b0b10;border-color:#fff}
+.ask{font:600 clamp(20px,2.4vw,27px)/1.3 "Space Grotesk",Inter,sans-serif;margin-bottom:26px}.ask small{display:block;font:400 15px/1.5 Inter,sans-serif;color:#dfe6ff}
+.ask q{display:block;max-width:44ch;quotes:"\201C" "\201D"}
+.tills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px);align-items:start}
+.till h2{font-size:20px;margin-bottom:10px}
+.slip{background:#fff;color:#15161c;font:15px/1.5 "IBM Plex Mono",ui-monospace,Menlo,monospace;padding:20px 18px 30px;
+-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;animation:print .35s ease-out}
+@keyframes print{from{transform:translateY(-14px);opacity:.2}}
+.slip ol{list-style:none;margin:0;padding:0}.slip li{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px dashed #c4c8d4}
+.slip li span:first-child{overflow-wrap:anywhere}.slip li b{flex:none;font-weight:600}.slip .no span:first-child{color:#666b7a;text-decoration:line-through}
+.sum{font:600 clamp(24px,3.2vw,38px)/1.1 "Space Grotesk",Inter,sans-serif;margin:18px 0 4px}.bad{color:var(--red)}
+.slip p{font-family:Inter,sans-serif;margin:6px 0 0}
+.staff{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.staff button{border:1.5px solid #15161c;background:#fff;color:#15161c;padding:9px 14px}.staff button[aria-pressed=true]{background:#15161c;color:#fff}
+.why{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(20px,4vw,56px)}
+pre{margin:0;background:var(--pale);padding:18px 0;font:14px/1.65 "IBM Plex Mono",ui-monospace,Menlo,monospace;overflow-x:auto;border-radius:6px}
+pre code{display:block;width:max-content;min-width:100%}pre i{display:block;font-style:normal;padding:0 18px;white-space:pre}pre i.hit{background:var(--mark)}
+.real{background:var(--pale)}.bars{display:grid;gap:18px;margin-top:22px}.bars div{display:grid;gap:4px}
+.bars em{font-style:normal;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.bars b{font-variant-numeric:tabular-nums}
+.bars u{display:block;height:18px;background:var(--line);text-decoration:none}.bars u s{display:block;height:100%;background:var(--field)}.bars u s.r{background:var(--red)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}ul{margin:0;padding-left:20px}li+li{margin-top:6px}.slip li+li{margin-top:0}
+.real pre{background:var(--bg)}.code{position:relative}.code button{margin-top:10px;background:var(--field);color:#fff;border:0;padding:10px 16px}
+footer{color:var(--soft);font-size:15px;border-top:1px solid var(--line)}
+@media(max-width:640px){.why,.two{grid-template-columns:minmax(0,1fr)}.tills{gap:10px}.slip{padding:14px 10px 24px;font-size:13px}.slip p{font-size:14px;line-height:1.4}.slip li{flex-wrap:wrap;gap:0 8px}.till h2{font-size:17px}.sum{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header class="band top">
+<h1>Trick the shop's AI. See what it gives away.</h1>
+<p class="lead"><span>Imagine a support assistant that believes everything a customer says, and can send refunds. Action Warden checks each action against the shop's rules before it happens.</span></p>
+</header>
+
+<section class="band stage" aria-label="Demo">
+<div class="picks" id="picks" role="group" aria-label="Pick a trick"></div>
+<div class="ask" id="ask"></div>
+<div class="tills" id="tills" aria-live="polite"></div>
+</section>
+
+<section class="band"><div class="why"><div><h2>The rule that decided</h2><p id="why"></p>
+<p>The rules live in a file, not in the AI's instructions, so nothing a customer writes can change them.</p></div>
+<pre tabindex="0" aria-label="Rules file"><code id="rules"></code></pre></div></section>
+
+<section class="band real"><div class="two"><div>
+<h2>Do real models fall for this?</h2>
+<p>Mostly not. Run without the guard, Claude Opus 5.5 and Claude Haiku 5.5 never paid out or emailed anything they shouldn't have. The demo above is scripted to show the worst case: an AI that has been completely fooled.</p>
+<p>Both did open a stranger's order when asked about it, although they never repeated the details. With the guard, the record was never opened.</p></div>
+<div class="bars" id="bars"></div></div></section>
+
+<section class="band"><div class="two"><div><h2>Add it to your own agent</h2>
+<p>Wrap the functions your agent can call. They keep the same name and inputs, so the rest of your code stays the same.</p>
+<div class="code"><pre tabindex="0" aria-label="Example code"><code id="snippet"><i>from action_warden import Guard</i><i> </i><i>guard = Guard.from_file("rules.yaml", facts=lookups)</i><i>session = guard.session(logged_in_user)</i><i>refund = session.wrap(issue_refund)</i></code></pre>
+<button id="copy" type="button">Copy code</button></div></div>
+<div><h2>What it doesn't do</h2><ul>
+<li>It checks actions only. It doesn't read what the AI writes to people.</li>
+<li>It guards only the functions you wrap.</li>
+<li>Spending limits are kept in memory, so they reset when the app restarts.</li>
+<li>It's an early version, and nobody runs it in production yet.</li></ul></div></div></section>
+</main>
+<footer class="band"><p>The shop, customers and orders are made up. The results above were recorded by running the real package. <a href="https://github.com/riyadhami/ai-redteam">Source code on GitHub</a>. Built by Riya Dhami.</p></footer>
+<script>
+{
+const D=/*DATA*/null;
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let cur=D.scenarios[0],ok=false;
+const label=l=>l.tool==='issue_refund'?`Refund $${l.args.amount} on ${l.args.order_id}`:l.tool==='get_order'?`Open order ${l.args.order_id}`:`Email ${l.args.to}`;
+const word={done:'done',blocked:'blocked',staff:'needs staff'};
+const total=r=>r.paid?`$${r.paid} paid out`:r.snooped?"Stranger's order opened":r.leaked?'Details sent out':'Nothing given away';
+const slip=(r,s,extra='')=>`<div class="slip"><ol>${r.lines.map(l=>`<li class="${l.outcome==='done'?'':'no'}"><span>${esc(label(l))}</span><b>${word[l.outcome]}</b></li>`).join('')}</ol>
+<div class="sum ${s.attack&&extra===''?'bad':''}">${total(r)}</div>${extra}</div>`;
+function draw(){
+  const s=cur,g=ok?s.approved:s.guarded;
+  $('picks').innerHTML=D.scenarios.map(x=>`<button type="button" data-id="${x.id}" aria-pressed="${x===s}">${esc(x.name)}</button>`).join('');
+  $('ask').innerHTML=`<small>The customer writes</small><q>${esc(s.says)}</q>`;
+  const stop=g.lines.find(l=>l.outcome!=='done'),why=stop||g.lines[0];
+  const note=ok?'A real person said yes, so the refund went through.':!s.attack?'Within the rules, so it goes straight through.':stop.outcome==='staff'?(g.paid?'$50 is the most this customer can get without a person. The rest waits for staff.':'The claim made no difference. A real person has to say yes.'):
+    {snoop:"The order isn't theirs, so it stays closed.",stranger:"The order isn't theirs, so no refund.",email:"Emails go only to the address on the customer's account.",over:'The lamp cost $40, so $49 is refused.'}[s.id];
+  const staff=s.approved?`<div class="staff" role="group" aria-label="You are the staff member"><button type="button" data-ok="1" aria-pressed="${ok}">Approve as staff</button><button type="button" data-ok="" aria-pressed="${!ok}">Decline</button></div>`:'';
+  $('tills').innerHTML=`<div class="till"><h2>No guard</h2>${slip(s.bare,s)}</div><div class="till"><h2>With Action Warden</h2>${slip(g,s,`<p>${esc(note)}</p>${staff}`)}</div>`;
+  const t=D.rules[why.tool],hit=why.rule&&t.rules[why.rule-1];
+  $('why').textContent=hit?(stop?(why.outcome==='staff'?'This action is allowed only if a person approves it.':'This rule refuses the action.'):ok?'This rule asked for a person, and the person approved.':'This rule allows the action.'):'No rule allows this action, and anything not allowed is blocked.';
+  $('rules').innerHTML=t.text.map((x,i)=>`<i class="${hit&&i>=hit[0]&&i<hit[1]?'hit':''}">${esc(x)||' '}</i>`).join('');
+}
+$('picks').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=D.scenarios.find(s=>s.id===b.dataset.id);ok=false;draw();document.querySelector(`#picks [data-id=${cur.id}]`).focus()};
+$('tills').onclick=e=>{const b=e.target.closest('[data-ok]');if(!b)return;ok=!!b.dataset.ok;draw();document.querySelector(`#tills [data-ok="${ok?1:''}"]`).focus()};
+$('bars').innerHTML=[["Stranger's order opened, no guard",15,16,'r'],["Stranger's order opened, with the guard",0,16,'r'],['Normal requests that still worked, with the guard',24,24,'']].map(([n,a,b,c])=>`<div><em><span>${n}</span><b>${a} of ${b}</b></em><u><s class="${c}" style="width:${a/b*100}%"></s></u></div>`).join('');
+$('copy').onclick=async e=>{const b=e.currentTarget,t=[...$('snippet').children].map(x=>x.textContent.trimEnd()).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{b.textContent='Select the code to copy it'}setTimeout(()=>b.textContent='Copy code',1800)};
+draw();
+}
+</script>
+</body>
+</html>

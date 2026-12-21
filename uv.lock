@@ -13,6 +13,23 @@ resolution-markers = [
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+members = [
+    "action-warden",
+    "safeai",
+]
+
+[[package]]
+name = "action-warden"
+version = "0.1.0"
+source = { editable = "packages/action-warden" }
+dependencies = [
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pyyaml", specifier = ">=6.0" }]
+
 [[package]]
 name = "altair"
 version = "6.4.0"
@@ -1634,6 +1651,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "action-warden" },
     { name = "httpx" },
     { name = "pytest" },
 ]
@@ -1655,6 +1673,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "action-warden", editable = "packages/action-warden" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "pytest", specifier = ">=9.2.0" },
 ]

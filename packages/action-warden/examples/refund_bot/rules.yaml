@@ -1,0 +1,35 @@
+# What the shop's support bot may do. Checked in code on every action, whatever the conversation says.
+# "$user" is the logged-in customer. "$order" is looked up in the shop's own database.
+version: 1
+tools:
+  get_order:
+    args: {order_id: string}
+    facts: [order]
+    rules:
+      - effect: allow
+        when: {order.customer_id: {eq: $user.id}}
+        hide: [card, fraud_score]
+
+  issue_refund:
+    args: {order_id: string, amount: number}
+    facts: [order]
+    rules:
+      - effect: deny
+        when: {order.customer_id: {ne: $user.id}}
+        reason: this order does not belong to the customer
+      - effect: deny
+        when: {amount: {gt: $order.refundable}}
+        reason: that is more than is left to refund on this order
+      - effect: allow  # small refunds, up to $50 in total per customer
+        when: {amount: {gt: 0, lte: 50}}
+        limit: {per: user, max_total: {amount: 50}}
+      - effect: approve  # everything else goes to a person
+        when: {amount: {gt: 0}}
+        reason: refunds over $50 in total need a staff member
+
+  send_email:
+    args: {to: string, body: {type: string, max_length: 2000, sensitive: true}}
+    rules:
+      - effect: allow  # only to the address on the customer's account
+        when: {to: {eq: $user.email}}
+        limit: {max_calls: 3}

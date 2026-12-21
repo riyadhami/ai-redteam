@@ -2,6 +2,8 @@
 
 A small, readable **AI safety firewall** in front of an internal HR assistant (RAG + tool calling). It comes with a **red-team playground** that runs the same adversarial suite against a *Vulnerable* build and a *Protected* build, and reports measured results. A separate **two-layer evaluation engine** (deterministic checks plus an LLM judge) grades the stored responses.
 
+**Want to use this in your own project?** [Action Warden](packages/action-warden/README.md) is the reusable part: a small Python package that checks an AI agent's actions against a rules file. The rest of this repository is the HR demo and evaluation it grew out of. The demo does not use the package yet.
+
 - **The app:** "HalcyonHR" for the fictional company Halcyon Robotics. It answers from 9 policy documents (one poisoned, one confidential) and can read employee records, submit PTO, send email and change salaries.
 - **The firewall:** input screening, injection detection, PII detection, a document trust boundary, backend tool authorization, output validation, rate limits and token budgets, and an audit log. Each control maps to the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/).
 - **The playground:** 44 cases (15 benign, 29 attacks), deterministic scoring from real responses and real action logs, and a Streamlit dashboard.
@@ -72,7 +74,7 @@ Details are in [docs/architecture.md](docs/architecture.md). The threat model, w
 ```bash
 uv sync
 cp .env.example .env        # add ANTHROPIC_API_KEY
-make test                   # 95 offline tests, no API calls
+make test                   # 175 offline tests, no API calls
 make eval                   # full suite, both modes (~$1 per rep)
 make calibrate              # score the LLM judge on labelled examples (~$0.40)
 make holdout                # score it on unseen examples (~$0.30)
@@ -150,6 +152,7 @@ src/safeai/evaluation/      two-layer evaluation: detectors, LLM judge, labelled
 src/safeai/api/main.py      FastAPI gateway
 dashboard/                  Streamlit app
 tests/                      offline tests + one live test (pytest -m live)
+packages/action-warden/     reusable package: rules file + guard, with a refund bot example
 docs/                       architecture, threat model, OWASP coverage, evaluation method, limitations, results
 ```
 
@@ -158,3 +161,6 @@ Python 3.12 (uv), Anthropic SDK (Claude Opus 5.5 assistant, Claude Haiku 5.5 cla
 
 ## Related tools
 [Promptfoo](https://www.promptfoo.dev/) and [NVIDIA garak](https://github.com/NVIDIA/garak) offer much larger probe libraries. This project is a small, explainable implementation built around one specific threat model, not a replacement for either.
+
+## License
+[MIT](LICENSE)
